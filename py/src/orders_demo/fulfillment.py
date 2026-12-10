@@ -7,6 +7,7 @@ stdout: one JSON summary line on stop. Everything else goes to stderr.
 """
 
 import argparse
+import contextlib
 import json
 import logging
 import signal
@@ -99,13 +100,20 @@ class Fulfillment:
             self._publisher.publish(self._topic_path, w.data, ordering_key=w.ordering_key, **w.attributes)
             for w in outputs
         ]
+        # Every failure leaves the input unacked so it is redelivered. The retry republishes the same
+        # derived ids, so a publish that still lands late only produces copies that consumers drop.
         try:
             for future in futures:
                 future.result(timeout=30)
-        except (GoogleAPICallError, TimeoutError, PublishToPausedOrderingKeyException) as err:
-            # Leave the input unacked so it is retried. A failed ordered publish pauses its key;
-            # later publishes for this order fail until resumed.
-            self._publisher.resume_publish(self._topic_path, event.order_id)
+        except TimeoutError:
+            # Ordered publishes retry without a deadline, so a timeout means slow, not failed:
+            # the key is not paused and must not be resumed.
+            log.warning("publish timed out for event_id=%s order=%s", event.event_id, event.order_id)
+            message.nack()
+            return
+        except (GoogleAPICallError, PublishToPausedOrderingKeyException) as err:
+            # A failed ordered publish pauses its key; later publishes for this order fail until resumed.
+            self._resume(event.order_id)
             log.error("publish failed for event_id=%s order=%s: %s", event.event_id, event.order_id, err)
             message.nack()
             return
@@ -115,6 +123,12 @@ class Fulfillment:
             self._published += len(outputs)
         log.info("handled OrderPlaced event_id=%s order=%s -> OrderPaid, OrderShipped", event.event_id, event.order_id)
         message.ack()
+
+    def _resume(self, ordering_key: str) -> None:
+        # RuntimeError "Ordering key is not paused": another callback for the same order resumed it first.
+        # The fulfillment subscription is unordered, so the duplicate OrderPlaced can run concurrently.
+        with contextlib.suppress(RuntimeError):
+            self._publisher.resume_publish(self._topic_path, ordering_key)
 
     def idle_seconds(self) -> float:
         with self._lock:
