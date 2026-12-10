@@ -1,0 +1,12 @@
+version: v2
+inputs:
+  - directory: proto
+plugins:
+  - local: ts/node_modules/.bin/protoc-gen-es
+    out: ts/src/gen
+    opt:
+      - target=ts
+  - protoc_builtin: python
+    out: py/src
+  - protoc_builtin: pyi
+    out: py/src
