@@ -1,0 +1,179 @@
+[
+  {
+    "name": "valid_order_placed",
+    "data_hex": "0a056576742d3112056f72642d311880d095ffbc312207766563746f72732a06636f72722d3152270a06637573742d3112130a05534b552d3110021a080a0355534410cf0f1a080a03555344109e1f",
+    "attributes": {
+      "event_type": "OrderPlaced",
+      "event_id": "evt-1"
+    },
+    "expect": "ok",
+    "expect_type": "OrderPlaced"
+  },
+  {
+    "name": "valid_order_paid",
+    "data_hex": "0a056576742d3112056f72642d311880d095ffbc312207766563746f72732a06636f72722d315a110a057061792d3112080a03555344109e1f",
+    "attributes": {
+      "event_type": "OrderPaid",
+      "event_id": "evt-1"
+    },
+    "expect": "ok",
+    "expect_type": "OrderPaid"
+  },
+  {
+    "name": "valid_order_shipped",
+    "data_hex": "0a056576742d3112056f72642d311880d095ffbc312207766563746f72732a06636f72722d3162150a0c44454d4f2d45585052455353120574726b2d31",
+    "attributes": {
+      "event_type": "OrderShipped",
+      "event_id": "evt-1"
+    },
+    "expect": "ok",
+    "expect_type": "OrderShipped"
+  },
+  {
+    "name": "valid_order_cancelled",
+    "data_hex": "0a056576742d3112056f72642d311880d095ffbc312207766563746f72732a06636f72722d316a020801",
+    "attributes": {
+      "event_type": "OrderCancelled",
+      "event_id": "evt-1"
+    },
+    "expect": "ok",
+    "expect_type": "OrderCancelled"
+  },
+  {
+    "name": "cancelled_unknown_reason",
+    "data_hex": "0a056576742d3112056f72642d311880d095ffbc312207766563746f72732a06636f72722d316a020809",
+    "attributes": {
+      "event_type": "OrderCancelled",
+      "event_id": "evt-1"
+    },
+    "expect": "ok",
+    "expect_type": "OrderCancelled"
+  },
+  {
+    "name": "unknown_payload_field_14",
+    "data_hex": "0a056576742d3112056f72642d311880d095ffbc312207766563746f72732a06636f72722d317200",
+    "attributes": {
+      "event_type": "OrderRefunded",
+      "event_id": "evt-1"
+    },
+    "expect": "ok",
+    "expect_type": null
+  },
+  {
+    "name": "not_protobuf",
+    "data_hex": "ffffffffffffffffffffff",
+    "attributes": {
+      "event_type": "OrderPlaced",
+      "event_id": "evt-1"
+    },
+    "expect": "not_protobuf",
+    "expect_type": null
+  },
+  {
+    "name": "empty_bytes",
+    "data_hex": "",
+    "attributes": {
+      "event_type": "OrderPlaced",
+      "event_id": "evt-1"
+    },
+    "expect": "bad_id",
+    "expect_type": null
+  },
+  {
+    "name": "order_id_with_slash",
+    "data_hex": "0a056576742d3112056f72642f311880d095ffbc312207766563746f72732a06636f72722d3152270a06637573742d3112130a05534b552d3110021a080a0355534410cf0f1a080a03555344109e1f",
+    "attributes": {
+      "event_type": "OrderPlaced",
+      "event_id": "evt-1"
+    },
+    "expect": "bad_id",
+    "expect_type": null
+  },
+  {
+    "name": "missing_occurred_at",
+    "data_hex": "0a056576742d3112056f72642d312207766563746f72732a06636f72722d3152270a06637573742d3112130a05534b552d3110021a080a0355534410cf0f1a080a03555344109e1f",
+    "attributes": {
+      "event_type": "OrderPlaced",
+      "event_id": "evt-1"
+    },
+    "expect": "missing_metadata",
+    "expect_type": null
+  },
+  {
+    "name": "placed_without_total",
+    "data_hex": "0a056576742d3112056f72642d311880d095ffbc312207766563746f72732a06636f72722d31521d0a06637573742d3112130a05534b552d3110021a080a0355534410cf0f",
+    "attributes": {
+      "event_type": "OrderPlaced",
+      "event_id": "evt-1"
+    },
+    "expect": "invalid_payload",
+    "expect_type": null
+  },
+  {
+    "name": "placed_total_mismatch",
+    "data_hex": "0a056576742d3112056f72642d311880d095ffbc312207766563746f72732a06636f72722d3152270a06637573742d3112130a05534b552d3110021a080a0355534410cf0f1a080a03555344109f1f",
+    "attributes": {
+      "event_type": "OrderPlaced",
+      "event_id": "evt-1"
+    },
+    "expect": "invalid_payload",
+    "expect_type": null
+  },
+  {
+    "name": "placed_no_items",
+    "data_hex": "0a056576742d3112056f72642d311880d095ffbc312207766563746f72732a06636f72722d3152120a06637573742d311a080a03555344109e1f",
+    "attributes": {
+      "event_type": "OrderPlaced",
+      "event_id": "evt-1"
+    },
+    "expect": "invalid_payload",
+    "expect_type": null
+  },
+  {
+    "name": "paid_zero_amount",
+    "data_hex": "0a056576742d3112056f72642d311880d095ffbc312207766563746f72732a06636f72722d315a0e0a057061792d3112050a03555344",
+    "attributes": {
+      "event_type": "OrderPaid",
+      "event_id": "evt-1"
+    },
+    "expect": "invalid_payload",
+    "expect_type": null
+  },
+  {
+    "name": "attr_type_mismatch",
+    "data_hex": "0a056576742d3112056f72642d311880d095ffbc312207766563746f72732a06636f72722d316a020801",
+    "attributes": {
+      "event_type": "OrderPlaced",
+      "event_id": "evt-1"
+    },
+    "expect": "attribute_mismatch",
+    "expect_type": null
+  },
+  {
+    "name": "attr_event_id_mismatch",
+    "data_hex": "0a056576742d3112056f72642d311880d095ffbc312207766563746f72732a06636f72722d3152270a06637573742d3112130a05534b552d3110021a080a0355534410cf0f1a080a03555344109e1f",
+    "attributes": {
+      "event_type": "OrderPlaced",
+      "event_id": "evt-2"
+    },
+    "expect": "attribute_mismatch",
+    "expect_type": null
+  },
+  {
+    "name": "unknown_payload_labelled_known",
+    "data_hex": "0a056576742d3112056f72642d311880d095ffbc312207766563746f72732a06636f72722d317200",
+    "attributes": {
+      "event_type": "OrderPlaced",
+      "event_id": "evt-1"
+    },
+    "expect": "attribute_mismatch",
+    "expect_type": null
+  },
+  {
+    "name": "missing_attributes",
+    "data_hex": "0a056576742d3112056f72642d311880d095ffbc312207766563746f72732a06636f72722d3152270a06637573742d3112130a05534b552d3110021a080a0355534410cf0f1a080a03555344109e1f",
+    "attributes": {},
+    "expect": "attribute_mismatch",
+    "expect_type": null
+  }
+]

@@ -27,6 +27,9 @@ resource "google_pubsub_schema" "order_event" {
 resource "google_pubsub_topic" "order_events" {
   name = local.topic
 
+  # On real GCP any subscription, including one created later, can seek back this far.
+  message_retention_duration = "604800s"
+
   dynamic "schema_settings" {
     for_each = google_pubsub_schema.order_event
     content {
@@ -47,6 +50,10 @@ resource "google_pubsub_subscription" "dlq_inspect" {
   name     = "${google_pubsub_topic.dlq[each.key].name}.inspect"
   topic    = google_pubsub_topic.dlq[each.key].id
 
+  # `dlq peek` and `dlq redrive` hold messages for up to a minute; dead letters stay for the maximum 31 days.
+  ack_deadline_seconds       = 60
+  message_retention_duration = "2678400s"
+
   dynamic "expiration_policy" {
     for_each = local.never_expire
     content {
@@ -56,12 +63,13 @@ resource "google_pubsub_subscription" "dlq_inspect" {
 }
 
 resource "google_pubsub_subscription" "consumer" {
-  for_each                = local.consumers
-  name                    = "${local.topic}.${each.key}"
-  topic                   = google_pubsub_topic.order_events.id
-  ack_deadline_seconds    = 30
-  enable_message_ordering = each.value.ordered
-  filter                  = each.value.filter
+  for_each                   = local.consumers
+  name                       = "${local.topic}.${each.key}"
+  topic                      = google_pubsub_topic.order_events.id
+  ack_deadline_seconds       = 30
+  message_retention_duration = "604800s"
+  enable_message_ordering    = each.value.ordered
+  filter                     = each.value.filter
 
   dynamic "expiration_policy" {
     for_each = local.never_expire
@@ -81,6 +89,27 @@ resource "google_pubsub_subscription" "consumer" {
   }
 
   depends_on = [google_pubsub_subscription.dlq_inspect]
+}
+
+# Real GCP only: floci-gcp has an implicit Firestore database. The tracker keeps its state there.
+# An existing project already has a "(default)" database: `terraform import` it instead of applying.
+resource "google_firestore_database" "tracker" {
+  count       = local.on_emulator ? 0 : 1
+  name        = "(default)"
+  location_id = var.firestore_location
+  type        = "FIRESTORE_NATIVE"
+}
+
+# Dedupe records expire at expire_at (45 days after processing), longer than dead-letter retention
+# plus topic retention, so an event that can still arrive is still recognised.
+resource "google_firestore_field" "tracker_events_ttl" {
+  count      = local.on_emulator ? 0 : 1
+  database   = google_firestore_database.tracker[0].name
+  collection = "tracker_events"
+  field      = "expire_at"
+
+  ttl_config {}
+  index_config {}
 }
 
 data "google_project" "this" {
