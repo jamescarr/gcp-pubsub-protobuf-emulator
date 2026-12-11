@@ -16,6 +16,15 @@ just demo    # emulator up, reset, terraform apply, run everything, assert count
 
 ## Message flow
 
+<picture>
+  <source srcset="docs/flow/order-events-flow-dark.png" media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)">
+  <source srcset="docs/flow/order-events-flow-light.png" media="(prefers-reduced-motion: reduce)">
+  <source srcset="docs/flow/order-events-flow-dark.gif" media="(prefers-color-scheme: dark)">
+  <img src="docs/flow/order-events-flow-light.gif" width="800" alt="Animated loop of the demo with three orders. The storefront publishes OrderPlaced for ord-0, ord-1 and ord-2 and OrderCancelled for ord-2 to the topic order-events-v1, and every message is copied to two subscriptions. The fulfillment subscription's filter passes only OrderPlaced; the fulfillment service turns each one into OrderPaid and OrderShipped and publishes them back to the topic. The tracker subscription delivers every event in order per order_id, and the tracker fills one row per order: ord-0 and ord-1 end SHIPPED, ord-2 ends CANCELLED, and the OrderPaid and OrderShipped that arrive for it afterwards count as 2 conflicts. A second delivery of ord-0's OrderPlaced, and the OrderPaid and OrderShipped derived from it, count as 3 duplicates. A poison message is delivered 5 times to each consumer and then rests in each dead-letter topic. One event of an unknown type is counted once. Final counters: applied 8, duplicates 3, conflicts 2, unknown 1, dead-lettered 2.">
+</picture>
+
+The loop plays `just storefront --orders 3 --duplicates 1`, `just inject poison` and `just inject unknown` and ends on the counts they produce: 8 applied, 3 duplicates, 2 conflicts, 1 unknown type, one dead letter per consumer. It draws the consumers running while the storefront publishes; speed and spacing are animation values, and on floci the five delivery attempts take milliseconds. Scene source: `docs/flow/order-events-flow.js`.
+
 ```mermaid
 flowchart LR
   storefront["storefront (TS)"] -->|OrderPlaced, OrderCancelled| topic[["order-events-v1"]]
