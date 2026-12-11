@@ -8,7 +8,9 @@ storefront --orders 4 --run-id rs > "$OUT/storefront.json"
 fulfillment --idle-exit "$IDLE" > "$OUT/fulfillment.json"
 
 status=0
-tracker --crash-after 5 > "$OUT/tracker-1.json" || status=$?
+# --idle-exit only bounds the run if the crash never triggers: the status check below then fails fast
+# instead of the script hanging.
+tracker --crash-after 5 --idle-exit 20 > "$OUT/tracker-1.json" || status=$?
 if [ "$status" -ne 70 ]; then
   echo "FAIL tracker --crash-after 5: expected exit status 70, got $status"
   exit 1
