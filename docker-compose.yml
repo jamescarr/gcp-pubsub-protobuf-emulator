@@ -1,0 +1,7 @@
+services:
+  floci-gcp:
+    image: floci/floci-gcp:0.14.0
+    ports:
+      - "4588:4588"
+    environment:
+      FLOCI_GCP_DEFAULT_PROJECT_ID: orders-demo

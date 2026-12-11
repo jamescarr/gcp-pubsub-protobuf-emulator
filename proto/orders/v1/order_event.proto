@@ -1,0 +1,70 @@
+syntax = "proto3";
+
+package orders.v1;
+
+// Envelope for every message on topic order-events-v1.
+// Kept registrable as a Pub/Sub schema: one top-level message, no imports, no custom options.
+message OrderEvent {
+  // 1-9: envelope metadata. 10+: payload types, one field per event type.
+
+  // Unique per event. Consumers dedupe on it.
+  string event_id = 1;
+  // Aggregate id. Also the Pub/Sub ordering key.
+  string order_id = 2;
+  // When the fact happened, epoch milliseconds UTC.
+  int64 occurred_at_unix_ms = 3;
+  // Publishing service, for example "storefront-ts".
+  string source = 4;
+  // Same value on every event of one order flow.
+  string correlation_id = 5;
+  // event_id of the event that caused this one. Empty for the first event of a flow.
+  string causation_id = 6;
+
+  oneof payload {
+    OrderPlaced order_placed = 10;
+    OrderPaid order_paid = 11;
+    OrderShipped order_shipped = 12;
+    OrderCancelled order_cancelled = 13;
+  }
+
+  message Money {
+    // ISO 4217.
+    string currency_code = 1;
+    // Amount in minor units (cents).
+    int64 amount_minor = 2;
+  }
+
+  message LineItem {
+    string sku = 1;
+    uint32 quantity = 2;
+    Money unit_price = 3;
+  }
+
+  message OrderPlaced {
+    // Reference only. No customer PII in events.
+    string customer_id = 1;
+    repeated LineItem items = 2;
+    Money total = 3;
+  }
+
+  message OrderPaid {
+    string payment_id = 1;
+    Money amount = 2;
+  }
+
+  message OrderShipped {
+    string carrier = 1;
+    string tracking_number = 2;
+  }
+
+  message OrderCancelled {
+    CancellationReason reason = 1;
+  }
+
+  enum CancellationReason {
+    CANCELLATION_REASON_UNSPECIFIED = 0;
+    CANCELLATION_REASON_CUSTOMER_REQUEST = 1;
+    CANCELLATION_REASON_PAYMENT_FAILED = 2;
+    CANCELLATION_REASON_OUT_OF_STOCK = 3;
+  }
+}

@@ -1,0 +1,4 @@
+[tools]
+buf = "1.76.0"
+protoc = "37.0"
+terraform = "1.17.3"

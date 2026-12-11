@@ -1,0 +1,10 @@
+node_modules/
+ts/src/gen/
+py/src/orders/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.demo/
+infra/terraform/.terraform/
+infra/terraform/terraform.tfstate*
