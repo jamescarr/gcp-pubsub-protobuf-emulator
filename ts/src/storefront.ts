@@ -12,6 +12,7 @@ const { values } = parseArgs({
   options: {
     orders: { type: "string", default: "6" },
     duplicates: { type: "string", default: "0" },
+    "run-id": { type: "string" },
   },
 });
 const orders = parseCount(values.orders, "--orders");
@@ -21,7 +22,11 @@ if (duplicates > orders) {
   process.exit(2);
 }
 
-const runId = randomUUID().slice(0, 8);
+const runId = values["run-id"] ?? randomUUID().slice(0, 8);
+if (!/^[A-Za-z0-9]{1,16}$/.test(runId)) {
+  console.error(`--run-id must be 1-16 letters or digits, got ${runId}`);
+  process.exit(2);
+}
 const published: Record<string, number> = { OrderPlaced: 0, OrderCancelled: 0 };
 const pubsub = new PubSub({ projectId: projectId() });
 // Ordering keys only take effect on a topic handle created with messageOrdering.

@@ -1,0 +1,60 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ts/package-lock.json
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: extractions/setup-just@v4
+      - run: just setup
+      - run: just lint
+      - run: just test
+      # Compares proto/ with main; passes trivially on main itself.
+      - run: just breaking 'https://github.com/jamescarr/gcp-pubsub-protobuf-emulator.git#branch=main'
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ts/package-lock.json
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: extractions/setup-just@v4
+      - run: just setup
+      - run: just demo
+      - run: just scenarios
+      - name: Emulator logs
+        if: failure()
+        run: docker compose logs
+      - name: Upload run output
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: demo-output
+          path: .demo/
+          include-hidden-files: true

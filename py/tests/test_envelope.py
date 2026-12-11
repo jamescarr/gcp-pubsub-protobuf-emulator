@@ -30,32 +30,15 @@ def test_round_trip_keeps_fields_attributes_and_ordering_key():
 
     assert wire.attributes == {"event_type": "OrderPaid", "event_id": "evt-paid-1"}
     assert wire.ordering_key == "ord-1"
-    decoded = decode_event(wire.data)
+    decoded = decode_event(wire.data, wire.attributes)
     assert decoded == event
     assert decoded.WhichOneof("payload") == "order_paid"
 
 
 def test_encode_rejects_event_without_payload():
-    with pytest.raises(InvalidEvent):
+    with pytest.raises(InvalidEvent) as raised:
         encode_event(OrderEvent(event_id="evt-1", order_id="ord-1"))
-
-
-def test_decode_rejects_bytes_that_are_not_protobuf():
-    with pytest.raises(InvalidEvent):
-        decode_event(b"\xff" * 11)
-
-
-def test_decode_rejects_empty_bytes_because_event_id_is_empty():
-    with pytest.raises(InvalidEvent):
-        decode_event(b"")
-
-
-def test_decode_unknown_payload_type_has_no_payload_case():
-    known = OrderEvent(event_id="evt-1", order_id="ord-1").SerializeToString()
-    # Field 14, length-delimited, empty: a payload type added by a newer schema revision.
-    decoded = decode_event(known + b"\x72\x00")
-    assert decoded.event_id == "evt-1"
-    assert decoded.WhichOneof("payload") is None
+    assert raised.value.reason == "invalid_payload"
 
 
 def test_derived_event_id_is_deterministic_and_type_specific():

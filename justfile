@@ -2,6 +2,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 
 export PUBSUB_EMULATOR_HOST := "localhost:4588"
 export PUBSUB_PROJECT_ID := "orders-demo"
+export FIRESTORE_EMULATOR_HOST := "localhost:4588"
 
 tf := "terraform -chdir=infra/terraform"
 
@@ -41,6 +42,10 @@ test:
     cd ts && npx vitest run
     cd py && uv run pytest
 
+# regenerate the envelope test vectors shared by both languages
+vectors:
+    cd py && uv run python -m orders_demo.vectors > ../testdata/envelope_vectors.json
+
 # contract gate; meaningful once the proto is on main
 breaking against=".git#branch=main":
     buf breaking --against '{{against}}'
@@ -54,24 +59,40 @@ tracker *args:
 fulfillment *args:
     cd py && uv run python -m orders_demo.fulfillment {{args}}
 
-inject kind:
-    cd py && uv run python -m orders_demo.inject {{kind}}
+inject *args:
+    cd py && uv run python -m orders_demo.inject {{args}}
 
-dlq:
-    cd py && uv run python -m orders_demo.dlq
+dlq *args:
+    cd py && uv run python -m orders_demo.dlq {{args}}
+
+replay *args:
+    cd py && uv run python -m orders_demo.replay {{args}}
 
 # end-to-end run with assertions
 demo: up reset provision
     #!/usr/bin/env bash
     set -euo pipefail
-    mkdir -p .demo
-    (cd ts && npx tsx src/storefront.ts --orders 6 --duplicates 1) > .demo/storefront.json
+    out=.demo/demo
+    rm -rf "$out"
+    mkdir -p "$out"
+    (cd ts && npx tsx src/storefront.ts --orders 6 --duplicates 1) > "$out/storefront.json"
     (cd py && uv run python -m orders_demo.inject poison)
     (cd py && uv run python -m orders_demo.inject unknown)
-    (cd py && uv run python -m orders_demo.fulfillment --idle-exit 10) > .demo/fulfillment.json &
+    (cd py && uv run python -m orders_demo.fulfillment --idle-exit 10) > "$out/fulfillment.json" &
     fulfillment_pid=$!
-    (cd ts && npx tsx src/tracker.ts --idle-exit 10) > .demo/tracker.json &
+    (cd ts && npx tsx src/tracker.ts --idle-exit 10) > "$out/tracker.json" &
     tracker_pid=$!
     wait "$fulfillment_pid"
     wait "$tracker_pid"
-    (cd py && uv run python -m orders_demo.verify --orders 6 --fulfillment ../.demo/fulfillment.json --tracker ../.demo/tracker.json)
+    (cd py && uv run python -m orders_demo.dlq peek) > "$out/dlq.jsonl"
+    (cd py && uv run python -m orders_demo.verify demo --orders 6 --dir ../.demo/demo)
+
+# one corner case with its own assertions: restart, outage, contract, keyed-poison, replay
+scenario name:
+    just up
+    just reset
+    just provision
+    SCENARIO={{name}} bash scenarios/{{name}}.sh
+
+scenarios:
+    for s in restart outage contract keyed-poison replay; do just scenario "$s"; done

@@ -5,7 +5,7 @@ from google.cloud.pubsub_v1.publisher.exceptions import (
 )
 
 from orders.v1.order_event_pb2 import OrderEvent
-from orders_demo.fulfillment import Fulfillment, react
+from orders_demo.fulfillment import Fulfillment, charge_ok, charge_outage, react
 
 
 def placed_event() -> OrderEvent:
@@ -17,6 +17,7 @@ def placed_event() -> OrderEvent:
         correlation_id="corr-1",
         order_placed=OrderEvent.OrderPlaced(
             customer_id="cust-1",
+            items=[OrderEvent.LineItem(sku="SKU-1", quantity=2, unit_price=OrderEvent.Money(currency_code="USD", amount_minor=1999))],
             total=OrderEvent.Money(currency_code="USD", amount_minor=3998),
         ),
     )
@@ -61,8 +62,10 @@ class FakePublisher:
         self._error = error
         self.paused = paused
         self.resume_calls: list[str] = []
+        self.publish_calls = 0
 
     def publish(self, topic: str, data: bytes, ordering_key: str = "", **attributes: str) -> FakeFuture:
+        self.publish_calls += 1
         return FakeFuture(self._error)
 
     def resume_publish(self, topic: str, ordering_key: str) -> None:
@@ -75,7 +78,7 @@ class FakePublisher:
 class FakeMessage:
     def __init__(self, data: bytes) -> None:
         self.data = data
-        self.attributes: dict[str, str] = {}
+        self.attributes: dict[str, str] = {"event_type": "OrderPlaced", "event_id": "evt-placed-1"}
         self.delivery_attempt = 1
         self.outcome: str | None = None
 
@@ -88,9 +91,10 @@ class FakeMessage:
 
 def handle_with(publisher: FakePublisher) -> FakeMessage:
     message = FakeMessage(placed_event().SerializeToString())
-    service = Fulfillment(publisher, "projects/p/topics/order-events-v1")
+    service = Fulfillment(publisher, "projects/p/topics/order-events-v1", charge_ok)
     service(message)  # must not raise: a raising callback kills the subscriber stream
     assert service.summary()["handled"] == 0
+    assert service.summary()["decode_failures"] == 0
     return message
 
 
@@ -111,3 +115,32 @@ def test_publish_failure_on_a_key_another_callback_resumed_nacks_instead_of_rais
     publisher = FakePublisher(error, paused=set())
     assert handle_with(publisher).outcome == "nack"
     assert publisher.resume_calls == ["ord-1"]
+
+
+def test_placed_event_without_total_is_nacked_as_invalid_payload():
+    placed = placed_event()
+    placed.order_placed.ClearField("total")
+    message = FakeMessage(placed.SerializeToString())
+    publisher = FakePublisher(None, paused=set())
+    service = Fulfillment(publisher, "projects/p/topics/order-events-v1", charge_ok)
+
+    service(message)
+
+    assert message.outcome == "nack"
+    assert service.summary()["invalid_by_reason"] == {"invalid_payload": 1}
+    assert service.summary()["handled"] == 0
+
+
+def test_payment_outage_nacks_without_publishing_and_counts_a_transient_failure():
+    message = FakeMessage(placed_event().SerializeToString())
+    publisher = FakePublisher(None, paused=set())
+    service = Fulfillment(publisher, "projects/p/topics/order-events-v1", charge_outage)
+
+    service(message)
+
+    assert message.outcome == "nack"
+    assert publisher.publish_calls == 0
+    summary = service.summary()
+    assert summary["transient_failures"] == 1
+    assert summary["handled"] == 0
+    assert summary["decode_failures"] == 0

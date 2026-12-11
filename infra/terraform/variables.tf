@@ -8,3 +8,9 @@ variable "emulator_endpoint" {
   type        = string
   default     = null
 }
+
+variable "firestore_location" {
+  description = "Firestore location for the tracker database. Real GCP only; the emulator has an implicit database."
+  type        = string
+  default     = "nam5"
+}

@@ -36,8 +36,8 @@
  * take (on a local emulator the five delivery attempts take milliseconds).
  *
  * The schedule is the MESSAGES table. Everything else is derived: where a copy goes, whether the
- * filter drops it, what the tracker does with it (a port of OrderTracker.handle in
- * ts/src/tracker-state.ts), which counter it feeds. Every event time is a multiple of 0.05 s, the
+ * filter drops it, what the tracker does with it (a port of decide in ts/src/tracker-state.ts and
+ * the event-id dedupe in ts/src/tracker-store.ts), which counter it feeds. Every event time is a multiple of 0.05 s, the
  * frame time, and no sprite lives outside [0.2, 11.9], so nothing crosses the wrap of the loop.
  * problems() fails the render when a computed total, an overlap or a lifetime is off.
  *
@@ -101,7 +101,7 @@
   const EXPECTED = { published: 15, filtered: 10, handled: 4, applied: 8, duplicates: 3, conflicts: 2, unknown: 1, deadLettered: 2 };
   const EXPECTED_ROWS = ['SHIPPED', 'SHIPPED', 'CANCELLED'];
 
-  // OrderTracker.handle: status a transition needs (null: the order is unseen) and the status it sets.
+  // decide(): status a transition needs (null: the order is unseen) and the status it sets.
   const TRANSITIONS = {
     placed: { from: [null], to: 'PLACED' },
     paid: { from: ['PLACED'], to: 'PAID' },
@@ -271,7 +271,7 @@
       }
     }
 
-    // the tracker handles its copies in the order they arrive: OrderTracker.handle
+    // the tracker handles its copies in the order they arrive: decide()
     copies.sort((a, b) => a.n - b.n || a.m.p - b.m.p);
     const seen = new Set(), status = {}, applied = {}, parked = { duplicate: 0, conflict: 0, unknown: 0 };
     copies.forEach((c, rank) => {
